@@ -1,0 +1,19 @@
+{
+  "project": "godot-mobile-template",
+  "addons": [
+    {
+      "name": "GodotApplePlugins",
+      "version": "build-a66f619",
+      "url": "https://github.com/migueldeicaza/GodotApplePlugins/releases/download/build-a66f619a253cbc39922ff9018b2307b6ec6862cc/GodotApplePlugins-addons-a66f619a253cbc39922ff9018b2307b6ec6862cc.zip",
+      "sha256": "b9f36eba95228659f1e27629e7b36ad787c0c22a3405a187198b3cc415e6be21",
+      "root": "dist/addons",
+      "folders": [
+        "GodotApplePluginsRuntime",
+        "GodotApplePluginsStoreKit",
+        "GodotApplePluginsGameCenter",
+        "GodotApplePluginsFoundation"
+      ],
+      "exclude": ["*.dSYM"]
+    }
+  ]
+}

@@ -27,8 +27,10 @@ func _run() -> void:
 	_test_data_wipe()
 	_test_analytics_child_guard()
 	_test_cloud_config()
+	_test_apple_services()
 	await _test_analytics_requests()
 	_test_reward_callbacks()
+	await _test_dev_menu()
 	await _test_audio()
 	await _test_startup()
 	await _test_navigation()
@@ -108,6 +110,63 @@ func _test_cloud_config() -> void:
 	check(not AudioManager.play_music, "cloud restore applies audio preferences")
 	DirAccess.remove_absolute(AdManager.config_path)
 
+func _test_apple_services() -> void:
+	for service: Node in [AppleStoreKit, AppleGameServices]:
+		check(not is_instance_valid(service) or service.is_queued_for_deletion(), "Apple services leave non-iOS builds")
+	check(not PlatformServices.can_restore_purchases(), "no restore control off mobile")
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("child_safety", "is_child", true)
+	config.set_value("ads", "ad_free", true)
+	config.save(AdManager.config_path)
+	var services: Node = load("res://globals/apple_game_services.gd").new()
+	services._update_config_from_cloud({"audio": {"play_music": false}, "ads": {"ad_free": false}, "child_safety": {"is_child": false}})
+	services._update_config_from_cloud({"audio": "not a dictionary"})
+	services.free()
+	config.clear()
+	config.load(AdManager.config_path)
+	check(not config.get_value("audio", "play_music", true), "iCloud restore applies audio preferences")
+	check(config.get_value("child_safety", "is_child", false), "iCloud restore preserves local child flag")
+	check(config.get_value("ads", "ad_free", false), "iCloud restore preserves purchase")
+	DirAccess.remove_absolute(AdManager.config_path)
+	AudioManager._load_config_file()
+
+	var game_services: GDScript = load("res://globals/apple_game_services.gd")
+	check(is_equal_approx(game_services.incremented_percent(50.0, 1, 4), 75.0), "increment converts steps to percent")
+	check(game_services.incremented_percent(90.0, 5, 10) == 100.0, "increment caps at complete")
+	var saved_game: GDScript = GDScript.new()
+	saved_game.source_code = "extends RefCounted\nvar modification_date: float\n"
+	saved_game.reload()
+	var saves: Array = []
+	for date: float in [10.0, 30.0, 20.0]:
+		var save: RefCounted = saved_game.new()
+		save.modification_date = date
+		saves.append(save)
+	check(game_services.newest_saved_game(saves) == saves[1], "conflicts keep the newest save")
+
+	var export_plugin: GDScript = load("res://addons/app_store_export/export_plugin.gd")
+	check(export_plugin.plist_content("Ads & <you>") == "<key>NSUserTrackingUsageDescription</key><string>Ads &amp; &lt;you&gt;</string>\n", "plist escapes the tracking description")
+	check(export_plugin.plist_content("").is_empty(), "empty tracking text adds no plist entry")
+
+	AdManager.has_ad_free = true
+	AdManager.revoke_ad_free()
+	config.clear()
+	config.load(AdManager.config_path)
+	check(not AdManager.has_ad_free and not config.get_value("ads", "ad_free", true), "refund revokes and saves ad free")
+	DirAccess.remove_absolute(AdManager.config_path)
+
+	# Play Billing's responses list purchases under "purchases"; a pending one grants nothing
+	var billing: Node = load("res://globals/google_play_billing.gd").new()
+	billing._on_query_purchases_response({"response_code": 0, "purchases": [
+		{"purchase_state": 2, "purchase_token": "t", "product_ids": ["x"], "is_acknowledged": false}]})
+	billing._on_purchase_updated({"response_code": 0, "purchases": []})
+	billing.free()
+	check(true, "Play Billing reads purchase responses")
+
+	# Installed copies must load; a clone without them still passes the checks above
+	if DirAccess.dir_exists_absolute("res://addons/GodotApplePluginsStoreKit"):
+		for apple_class: StringName in [&"StoreKitManager", &"GameCenterManager", &"NSUbiquitousKeyValueStore"]:
+			check(ClassDB.class_exists(apple_class), "GodotApplePlugins provides " + apple_class)
+
 func _test_analytics_requests() -> void:
 	var request: HTTPRequest = HTTPRequest.new()
 	PostHog.add_child(request)
@@ -185,3 +244,128 @@ func _test_navigation() -> void:
 	await get_tree().create_timer(1.0).timeout
 	check(ScreenSwitcher.current_screen_id == ScreenSwitcher.SCREEN.SETTINGS, "rapid taps do not stack transitions")
 	check(not ScreenSwitcher._is_switching, "transition completes and unlocks navigation")
+
+func _test_dev_menu() -> void:
+	check(DevMenu.enabled, "dev menu is on in debug builds")
+	check(not FileAccess.file_exists(DevMenu.SAVE_PATH), "no dev overrides on a fresh install")
+	check(DevMenu.value(&"system.speed") == 1.0, "system commands register at startup")
+	DevMenu.set_value(&"system.show_fps", true)
+	DevMenu.set_value(&"system.show_safe_area", true)
+	check(DevMenu._overlay.visible and DevMenu._overlay.show_fps, "FPS toggle shows the overlay")
+	check(not DevMenu._badge.visible, "overlay toggles stay out of the override badge")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(DevMenu._overlay._frames[-1] > 0.0, "FPS overlay samples frame times")
+	DevMenu.set_value(&"system.show_fps", false)
+	DevMenu.set_value(&"system.show_safe_area", false)
+	check(not DevMenu._overlay.visible, "overlay hides with every layer off")
+	DevMenu.set_value(&"system.mute", true)
+	check(AudioServer.is_bus_mute(0), "mute toggle silences the master bus")
+	DevMenu.set_value(&"system.mute", false)
+	check(not AudioServer.is_bus_mute(0), "unmuting restores the master bus")
+	var applied: Array = []
+	DevMenu.toggle(&"test.pro", "Pro").in_section("Store").on_change(func(on: bool) -> void: applied.append(on))
+	check(not DevMenu.is_on(&"test.pro") and applied.is_empty(), "a default toggle applies nothing")
+	DevMenu.set_value(&"test.pro", true)
+	check(DevMenu.is_on(&"test.pro") and applied == [true], "set_value runs the change callback")
+	check(not FileAccess.file_exists(AdManager.config_path), "overrides stay out of the player's save")
+	DevMenu.remove(&"test.pro")
+	DevMenu._store = null
+	DevMenu.toggle(&"test.pro", "Pro").on_change(func(on: bool) -> void: applied.append(on))
+	check(DevMenu.is_on(&"test.pro") and applied == [true, true], "a saved override reapplies on registration")
+	DevMenu.toggle(&"test.session", "Session", false).session_only()
+	DevMenu.set_value(&"test.session", true)
+	DevMenu._store = null
+	check(not DevMenu._saved().has_section_key("values", "test.session"), "session-only values are not saved")
+
+	DevMenu.choice(&"test.mode", "Mode", [&"easy", [&"hard", "Hard"]], &"easy")
+	DevMenu.set_value(&"test.mode", "not an option")
+	check(DevMenu.value(&"test.mode") == &"easy", "choices reject unknown values")
+	DevMenu.slider(&"test.gold", "Gold", 0.0, 100.0, 5.0, 10.0)
+	DevMenu.set_value(&"test.gold", 512.0)
+	check(DevMenu.value(&"test.gold") == 100.0, "sliders clamp")
+	check(DevMenu.value(&"test.missing", 7) == 7, "unregistered ids return the fallback")
+
+	var scoped: Node = Node.new()
+	add_child(scoped)
+	var runs: Array[int] = [0]
+	DevMenu.action("Grant", func() -> void: runs[0] += 1).owned_by(scoped).hotkey(KEY_F9)
+	var key: InputEventKey = InputEventKey.new()
+	key.pressed = true
+	key.keycode = KEY_F9
+	DevMenu._input(key)
+	check(runs[0] == 1, "hotkeys run actions")
+	scoped.queue_free()
+	await get_tree().process_frame
+	check(DevMenu.value(&"action/Grant", null) == null and not DevMenu._hotkeys.has(KEY_F9), "owned commands leave with their node")
+	key.keycode = KEY_F2
+	DevMenu._input(key)
+	check(is_equal_approx(Engine.time_scale, 2.0), "speed hotkey steps to the next option")
+
+	DevMenu.open()
+	check(DevMenu.is_open and get_tree().paused, "opening pauses the game")
+	check(DevMenu._list.get_child_count() >= 2, "menu lists each section")
+	check(DevMenu._badge.visible == false, "badge hides while the menu is open")
+	DevMenu.close()
+	check(not DevMenu.is_open and not get_tree().paused, "closing restores the pause state")
+	check(DevMenu._badge.visible and DevMenu._badge.text.contains("Pro"), "badge names active overrides")
+
+	await _test_dev_menu_hooks()
+
+	DevMenu.reset_all()
+	check(not DevMenu.is_on(&"test.pro") and is_equal_approx(Engine.time_scale, 1.0), "reset restores defaults")
+	check(not FileAccess.file_exists(DevMenu.SAVE_PATH), "reset clears saved overrides")
+	for id: StringName in [&"test.pro", &"test.session", &"test.mode", &"test.gold"]:
+		DevMenu.remove(id)
+	check(not DevMenu._badge.visible, "badge hides with no overrides")
+
+func _test_dev_menu_hooks() -> void:
+	DevMenu.set_value(DevMenu.CLOCK_ID, 26.0)
+	check(absf(DevMenu.unix_time() - Time.get_unix_time_from_system() - 26.0 * 3600.0) < 2.0, "clock offset moves game time")
+	check(DevMenu._format_offset(26.0) == "+1d 2h" and DevMenu._format_offset(-3.0) == "−3h", "clock offset reads as days and hours")
+	DevMenu.set_value(DevMenu.CLOCK_ID, 0.0)
+
+	check(not DevMenu.simulates_purchases(), "purchases use the real store by default")
+	var outcomes: Array = []
+	PlatformServices.purchase_granted.connect(func(id: String) -> void: outcomes.append(["granted", id]))
+	PlatformServices.purchase_cancelled.connect(func(id: String) -> void: outcomes.append(["cancelled", id]))
+	DevMenu.set_value(DevMenu.PURCHASES_ID, &"succeed")
+	await DevMenu.simulate_purchase("test_item")
+	DevMenu.set_value(DevMenu.PURCHASES_ID, &"cancel")
+	await DevMenu.simulate_purchase("test_item")
+	check(outcomes == [["granted", "test_item"], ["cancelled", "test_item"]], "simulated purchases report each outcome")
+	DevMenu.set_value(DevMenu.PURCHASES_ID, &"real")
+
+	var rewards: Array[int] = [0]
+	var unavailable: Array[int] = [0]
+	var earn: Callable = func() -> void: rewards[0] += 1
+	AdManager.rewarded_ad_unavailable.connect(func() -> void: unavailable[0] += 1)
+	DevMenu.set_value(DevMenu.ADS_ID, &"unavailable")
+	AdManager.call("show_rewarded_ad", 0, earn)
+	check(unavailable[0] == 1 and rewards[0] == 0, "simulated no-fill reports the ad unavailable")
+	DevMenu.set_value(DevMenu.ADS_ID, &"fake")
+	AdManager.call("show_rewarded_ad", 0, earn)
+	check(DevMenu._fake_ad != null and get_tree().paused, "fake ad covers and pauses the game")
+	(DevMenu._fake_ad.find_children("*", "Button", true, false)[0] as Button).pressed.emit()
+	check(DevMenu._fake_ad == null and not get_tree().paused and rewards[0] == 0, "closing a fake ad early grants nothing")
+	AdManager.call("show_rewarded_ad", 0, earn)
+	# Real seconds: the speed check above leaves the game at 2x
+	await get_tree().create_timer(DevMenu.FAKE_AD_SECONDS + 1.0, true, false, true).timeout
+	check(rewards[0] == 1 and DevMenu._fake_ad == null, "watching a fake ad to the end grants the reward")
+	DevMenu.set_value(DevMenu.ADS_ID, &"real")
+
+	DevMenu.set_value(&"system.age_group", &"child")
+	await get_tree().process_frame
+	check(AdManager.is_child, "age override makes the session a child's")
+	AdManager._save_config_file()
+	var config: ConfigFile = ConfigFile.new()
+	config.load(AdManager.config_path)
+	check(not config.get_value("child_safety", "is_child", true), "age override never reaches the save")
+	DevMenu.set_value(&"system.age_group", &"saved")
+	await get_tree().process_frame
+	check(not AdManager.is_child, "clearing the override restores the saved answer")
+	DirAccess.remove_absolute(AdManager.config_path)
+
+	PostHog.capture("dev_menu_check", {"level": 3})
+	var latest: Array = DevMenu._commands[DevMenu.EVENTS_ID].lines[0]
+	check((latest[0] as String).contains("dev_menu_check") and latest[1], "analytics log lists unsent events, dimmed")

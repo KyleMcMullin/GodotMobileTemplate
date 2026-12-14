@@ -37,13 +37,18 @@ class AndroidExportPlugin extends EditorExportPlugin:
 
 
 	func _export_begin(features: PackedStringArray, is_debug: bool, path: String, flags: int) -> void:
+		# Template patch: Godot calls this for every platform, so iOS exports hit the Android write below
+		if not features.has("android"):
+			return
 		var id = get_option("godot_play_game_services/game_id")
 		if id == "":
 			printerr("[{plugin_name}] Export [Game id] is empty.".format({"plugin_name": _plugin_name}))
 			print("Please add your game-id here: [Project > Export > Android > godot_play_game_services/game_id].")
 			return
 
-		var file := FileAccess.open("android/build/res/values/strings.xml", FileAccess.WRITE)
+		# Template patch: Godot 4.8 moved the Android build's res folder under dataLib
+		var strings_dir := "android/build/dataLib/src/main/res/values" if DirAccess.dir_exists_absolute("android/build/dataLib") else "android/build/res/values"
+		var file := FileAccess.open(strings_dir + "/strings.xml", FileAccess.WRITE)
 		file.store_string("<?xml version=\"1.0\" encoding=\"utf-8\"?><resources><string translatable=\"false\" name=\"game_services_project_id\">%s</string></resources>" % id)
 		[]
 

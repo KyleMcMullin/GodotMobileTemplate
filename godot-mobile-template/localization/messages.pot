@@ -1,0 +1,194 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8-bit\n"
+
+#: res://menus/components/language_option.gd
+msgid "System default"
+msgstr ""
+
+#: res://menus/components/parental_gate.gd
+msgid "What is 25 - 20?"
+msgstr ""
+
+#: res://menus/components/parental_gate.tscn
+msgid "Parental Gate"
+msgstr ""
+
+#: res://menus/components/parental_gate.tscn
+msgid "Try again"
+msgstr ""
+
+#: res://menus/components/parental_gate.tscn
+msgid "Cancel"
+msgstr ""
+
+#: res://menus/components/parental_gate.tscn
+msgid "Confirm"
+msgstr ""
+
+#: res://menus/screens/analytics_consent.gd
+msgid "Currently opted in"
+msgstr ""
+
+#: res://menus/screens/analytics_consent.gd
+msgid "Currently opted out"
+msgstr ""
+
+#: res://menus/screens/analytics_consent.gd
+msgid "Analytics are disabled for this age group."
+msgstr ""
+
+#: res://menus/screens/analytics_consent.tscn
+#: res://menus/screens/privacy_screen.tscn
+msgid "Gameplay analytics"
+msgstr ""
+
+#: res://menus/screens/analytics_consent.tscn
+msgid "Optional gameplay events help improve the game. You can change your choice here at any time."
+msgstr ""
+
+#: res://menus/screens/analytics_consent.tscn
+msgid "Opt in"
+msgstr ""
+
+#: res://menus/screens/analytics_consent.tscn
+msgid "Opt out"
+msgstr ""
+
+#: res://menus/screens/analytics_consent.tscn
+#: res://menus/screens/credits_screen.tscn
+#: res://menus/screens/delete_data_confirmation.tscn
+#: res://menus/screens/privacy_screen.tscn
+#: res://menus/screens/settings_menu.tscn
+msgid "Back"
+msgstr ""
+
+#: res://menus/screens/credits_screen.tscn
+#: res://menus/screens/settings_menu.tscn
+msgid "Credits"
+msgstr ""
+
+#: res://menus/screens/credits_screen.tscn
+msgid ""
+"Made with Godot Engine.\n"
+"\n"
+"Mobile integrations: Poing Studios AdMob, Godot SDK Integrations Play Billing and Play Games Services, GodotApplePlugins (StoreKit and Game Center), and Godot PostHog Analytics.\n"
+"\n"
+"Godot splash artwork: Kenney.\n"
+"\n"
+"Add your game, asset and audio credits here. Plugin licenses are included in addons/."
+msgstr ""
+
+#: res://menus/screens/delete_data_confirmation.tscn
+#: res://menus/screens/privacy_screen.tscn
+msgid "Delete my data"
+msgstr ""
+
+#: res://menus/screens/delete_data_confirmation.tscn
+msgid "Delete this device's saved progress, settings and analytics identifier? Your purchase and age-group setting are kept. The app will close, and setup will appear next time. If signed in, deletion of known cloud saves is also requested. This cannot be undone."
+msgstr ""
+
+#: res://menus/screens/delete_data_confirmation.tscn
+msgid "Delete data and close"
+msgstr ""
+
+#: res://menus/screens/main_menu.tscn
+msgid "Main Menu"
+msgstr ""
+
+#: res://menus/screens/main_menu.tscn
+#: res://menus/screens/settings_menu.tscn
+msgid "Settings"
+msgstr ""
+
+#: res://menus/screens/privacy_screen.tscn
+#: res://menus/screens/settings_menu.tscn
+msgid "Privacy"
+msgstr ""
+
+#: res://menus/screens/privacy_screen.tscn
+msgid "Privacy policy"
+msgstr ""
+
+#: res://menus/screens/privacy_screen.tscn
+msgid "Terms and conditions"
+msgstr ""
+
+#: res://menus/screens/privacy_screen.tscn
+msgid "Manage ad consent"
+msgstr ""
+
+#: res://menus/screens/settings_menu.gd
+msgid "Restore Purchases - Done"
+msgstr ""
+
+#: res://menus/screens/settings_menu.gd
+msgid "Restore Purchases - Try Again"
+msgstr ""
+
+#: res://menus/screens/settings_menu.tscn
+msgid "Sound"
+msgstr ""
+
+#: res://menus/screens/settings_menu.tscn
+msgid "Music"
+msgstr ""
+
+#: res://menus/screens/settings_menu.tscn
+msgid "Sound effects"
+msgstr ""
+
+#: res://menus/screens/settings_menu.tscn
+msgid "Language"
+msgstr ""
+
+#: res://menus/screens/settings_menu.tscn
+msgid "Restore Purchases"
+msgstr ""
+
+#: res://menus/screens/splash_screen.tscn
+msgid ""
+"Put things here like \n"
+"terms & conditions,\n"
+"privacy policy, etc."
+msgstr ""
+
+#: res://menus/screens/splash_screen.tscn
+msgid "Accept"
+msgstr ""
+
+#: res://menus/screens/splash_screen.tscn
+msgid "Please enter your age:"
+msgstr ""
+
+#: res://menus/screens/splash_screen.tscn
+msgid "Please enter a valid age"
+msgstr ""
+
+#: res://menus/screens/splash_screen.tscn
+msgid "Continue"
+msgstr ""
+
+#: res://menus/screens/splash_screen.tscn
+msgid "Some features like cloud save, leaderboards, and personalized ads are unavailable. See our [url=https://example.com/privacy]Privacy Policy[/url] and [url=https://example.com/terms]Terms & Conditions[/url]."
+msgstr ""
+
+#: res://menus/screens/splash_screen.tscn
+msgid ""
+"Participate in gameplay analytics?\n"
+"\n"
+"Optional gameplay events use a random device identifier to help improve the game. You can change this later in Settings. See our [url=https://example.com/privacy]Privacy Policy[/url]."
+msgstr ""
+
+#: res://menus/screens/splash_screen.tscn
+msgid "Opt Out"
+msgstr ""
+
+#: res://menus/screens/splash_screen.tscn
+msgid "Opt In"
+msgstr ""
+
+#: res://menus/screens/splash_screen.tscn
+msgid "COMPANY"
+msgstr ""

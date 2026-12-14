@@ -1,12 +1,13 @@
 # GodotMobileTemplate
 
-A portrait mobile-game starter for **Godot 4.7.1** with menus, audio controls,
-optional analytics, and Android service integrations.
+A portrait mobile-game starter for **Godot 4.8** with menus, audio controls,
+optional analytics, and Google Play and App Store integrations.
 
 ## Start a project
 
-1. Select **Use this template** on GitHub and open
-   `godot-mobile-template/project.godot` in Godot 4.7.1.
+1. Select **Use this template** on GitHub, run `python3 scripts/install_addons.py`
+   from the repository root, then open `godot-mobile-template/project.godot` in
+   Godot 4.8. See [Native addons](#native-addons).
 2. Set your project name, icon, and version in Project Settings. Use a unique name
    so the game has its own save directory.
 3. Set your privacy-policy and terms URLs in
@@ -34,18 +35,178 @@ optional analytics, and Android service integrations.
 
 Paths above are relative to `godot-mobile-template/`.
 
+## Saves
+
+`SaveManager` ([`globals/save_manager.gd`](godot-mobile-template/globals/save_manager.gd)) keeps game
+progress in `user://saves/`, apart from settings in `user_config.cfg`. Wiping a save
+never resets volume or language, and changing a setting never touches progress.
+
+Nodes keep their own data. A saveable node registers in `_ready()` and implements two
+methods:
+
+```gdscript
+func _ready() -> void:
+	SaveManager.register(self)            # or register(self, true) for profile data
+
+func get_save_data() -> Dictionary:
+	return {"best_score": best_score}
+
+func load_save_data(data: Dictionary) -> void:  # {} means a new game
+	best_score = data.get("best_score", 0)
+```
+
+`GameState` ([`globals/game_state.gd`](godot-mobile-template/globals/game_state.gd)) is the starting
+point. It saves every script variable through `SaveManager.capture_properties()`, so
+adding progress means adding a variable. It loads the save at boot. It is written when
+the app is paused or closed, every `AUTOSAVE_INTERVAL` seconds after
+`SaveManager.mark_dirty()`, and whenever you call `SaveManager.save_game()`.
+
+- **Slots and profile:** one file per slot (`main` by default), plus one profile file
+  shared by every slot. Use the profile for lifetime stats and unlocks.
+- **Crash-safe writes:** every write goes to a temp file and is renamed into place,
+  and the previous copy is kept as `.bak`. A damaged save loads from the backup.
+  `SafeFile` ([`utils/safe_file.gd`](godot-mobile-template/utils/safe_file.gd)) does the same for any
+  other file.
+- **Types survive:** ints stay ints, and `Vector2`, `Color` and nested arrays come back
+  exact. Objects are never saved or decoded, so save paths or ids instead.
+- **Versions:** bump `SAVE_VERSION` when the data changes shape, and add a step to
+  `_migrate()`. A save from a newer build is refused rather than half-loaded.
+- **Data deletion:** Privacy > Delete my data also deletes every save and the profile.
+
+The design follows patterns from earlier games: the temp-file swap from HueBlend and
+Ads: The Game, the version check and property capture from Ads: The Game, the stats kept
+apart from settings in TicTacGlow, and the `saved_at` timestamp from Spend1Trillion.
+
+## Localization
+
+Scenes and `tr("...")` calls are written in English. Each
+`localization/<locale>.po` maps that text to another language, and anything not yet
+translated falls back to English. Godot retranslates Controls by itself. Text a
+script builds with `tr()` should be rebuilt on `NOTIFICATION_TRANSLATION_CHANGED`.
+
+- `Localization` ([`globals/localization.gd`](godot-mobile-template/globals/localization.gd)) picks the
+  language in this order: the player's choice from Settings > Language, the store's
+  language, the system language, then English. It only offers languages that have a
+  `.po` file loaded.
+- **Add a language:** copy `localization/messages.pot` to `localization/fr.po`, set
+  `"Language: fr\n"` in its header, and translate it. Then add it under Project
+  Settings > Localization > Translations.
+- **Keep translations current:** `python3 scripts/update_translations.py` rewrites
+  `messages.pot` from the scenes and scripts and lists the strings each `.po` is
+  missing. `--merge` appends the missing entries to each `.po`. `./run_tests.sh` warns
+  about gaps, and fails on them with `STRICT_TRANSLATIONS=1`.
+- `es.po` is a complete Spanish example. Keep it, or delete it and remove it from
+  Project Settings.
+- For Chinese, Japanese or Korean, add a font with those glyphs to the theme as a
+  fallback. Godot's default font doesn't have them.
+
+## Dev menu
+
+`DevMenu` ([`globals/dev_menu.gd`](godot-mobile-template/globals/dev_menu.gd)) is a
+popover of test switches that each game registers at runtime. Use it instead of adding
+temporary "enable Pro" buttons and deleting them before release.
+
+| Open with | |
+| --- | --- |
+| Keyboard | <kbd>`</kbd> or <kbd>F12</kbd> |
+| Controller | Back + Start together; A selects, B closes |
+| Touch | Three-finger tap, or five quick taps in the top-left corner (for simulators) |
+
+Register commands from your autoloads or screens. Each call returns the command, so
+options chain:
+
+```gdscript
+# An entitlement that reads the override, so it never writes to the real save
+DevMenu.toggle(&"pro", "Pro unlocked").in_section("Store").hotkey(KEY_P) \
+	.on_change(func(_on: bool) -> void: pro_changed.emit(has_pro()))
+
+func has_pro() -> bool:
+	return _owns_pro or DevMenu.is_on(&"pro")
+
+DevMenu.choice(&"difficulty", "Difficulty", ["Easy", "Normal", "Hard"], "Normal")
+DevMenu.slider(&"spawn_rate", "Spawn rate", 0.0, 3.0, 0.1, 1.0).on_change(_set_spawn_rate)
+# Cheats for one screen disappear when the screen is freed
+DevMenu.action("Skip level", _win).owned_by(self).then_close()
+DevMenu.watch("Seed", func() -> int: return _seed)
+# Destructive actions need a second tap within 3 seconds
+DevMenu.action("Delete cloud save", _delete_cloud_save).confirm()
+# A log, newest first; tap a line to read all of it
+DevMenu.feed(&"economy", "Coin changes")
+DevMenu.append(&"economy", "+50 coins · level reward")
+```
+
+- **Values** are saved in `user://dev_menu.cfg`, away from the player's save, and are
+  reapplied when the command registers again. Use `.session_only()` for values that
+  should reset on restart. **Reset** in the menu clears them all.
+- **Reading values:** `DevMenu.is_on(id)` or `DevMenu.value(id, fallback)`. Listen for
+  changes with `.on_change()` or the `value_changed` signal.
+- **Overlays** draw above everything, including the open menu: **Show FPS**
+  (<kbd>F3</kbd>; frame rate, frame time and a frame-time graph), **Show touches**
+  (for screen recordings), and **Show safe area** (notch and home-indicator insets).
+- **Store & ads:**
+  - **Purchases** plays every `PlatformServices.purchase()` out as *Succeed*,
+    *Cancel*, *Fail* or *Pending*, on any platform, including desktop. A success runs
+    `PlatformServices.grant_purchase()` and is saved like a real purchase.
+    **Refund all purchases** takes everything back through `revoke_purchase()`.
+    `PlatformServices.get_display_price()` returns a placeholder price meanwhile.
+  - **Rewarded ads** answers `AdManager.show_rewarded_ad()` with an instant *Grant*, a
+    *Fake ad* (watch 3 seconds to earn it, or close it early to skip), or *No fill*
+    (`rewarded_ad_unavailable`).
+- **Clock:** an offset from −7 to +30 days, with **+1 hour** and **+1 day**. Read
+  time with `DevMenu.unix_time()` instead of `Time.get_unix_time_from_system()` for
+  daily rewards, streaks and timers; release builds get the real time.
+- **Analytics:** whether PostHog is sending and why not, plus a log of every
+  `PostHog.capture()` call with its properties. Events that weren't sent are greyed out.
+- **System:**
+  - game speed (<kbd>F2</kbd> cycles it)
+  - mute all audio (<kbd>F4</kbd>; uses the Master bus and leaves saved audio settings
+    alone)
+  - **Age group**: play as a child or an adult regardless of the saved age-gate
+    answer, which is never changed. Services that started at launch, like Game Center
+    sign-in, keep the state they started with.
+  - readouts for the current screen, device and display size
+  - **Erase all data**, which empties `user://` to simulate a fresh install, then
+    restarts on desktop or quits on mobile.
+- **While open**, the game is paused. A pill at the top of the screen lists any active
+  overrides, so a forgotten "2× speed" is visible; tap it to open the menu. Use
+  `.no_badge()` for switches that are visible on their own, like the overlays.
+- **Release exports** ignore every trigger, never read the saved file, and return each
+  command's default, so registration code can stay in shipping builds. To keep the
+  menu in a release build for testers, add the custom feature `dev_menu` to that
+  export preset.
+
 ## Mobile integrations
 
 Bundled versions: **AdMob 5.1.0**, **Play Billing 3.3.0**, and
-**Play Games Services 3.4.0**. PostHog uses a locally adapted integration.
-Plugin licenses are included in `addons/`.
+**Play Games Services 3.4.0**. Installed by script: **GodotApplePlugins
+build-a66f619** (StoreKit 2, Game Center, iCloud key-value storage). PostHog uses a
+locally adapted integration. Plugin licenses are included in `addons/`.
+
+### Native addons
+
+`scripts/install_addons.py` downloads the SDKs pinned in
+`scripts/native_addons.json`, checks each archive's SHA-256, and installs it into
+`addons/`. The folders are gitignored because the Apple runtime alone is about
+250 MB. Archives are cached in `~/.cache/godot-native-addons`, so reinstalling
+works offline.
+
+```bash
+python3 scripts/install_addons.py          # install missing or outdated addons
+python3 scripts/install_addons.py --check  # exit 1 unless all are installed
+```
+
+The project opens, runs, and passes its tests without them. iOS purchases and
+Game Center are then unavailable, and an iOS export logs
+`App Store export: missing ...`. Godot cannot fail an export from a plugin, so any
+pipeline that exports iOS must run the installer first. To upgrade, change the URL,
+version, and `sha256` in the manifest together.
 
 ### Ads
 
 Set your AdMob app IDs in Project Settings under
 `admob/general/android/app_id` and `admob/general/ios/app_id`. Download matching
-native packages through **AdMob → Android/iOS → Download & Install**.
-AdMob requires iOS 15 or later.
+native packages through **AdMob → Android/iOS → Download & Install**. The iOS
+package adds Google's SKAdNetwork list to `Info.plist`.
 
 The native `bin/` directories are ignored by default. Include the required
 binaries in your repository or build pipeline before exporting with AdMob.
@@ -56,17 +217,78 @@ Pass an earned-reward callback to `show_rewarded_ad()` and connect
 purchased ad-free sessions grant the reward directly. Privacy includes a UMP
 consent-management entry point when available.
 
-### Purchases and Play Games
+### Purchases
 
-Register store products in `PlatformServices.PURCHASE` and `PURCHASE_STRINGS`,
-then implement entitlement handling in `GooglePlayBilling`. The included
-purchase handlers are scaffolding. iOS purchases and Game Center require
-separate integrations.
+Register store products in `PlatformServices.PURCHASE` and `PURCHASE_STRINGS`.
+Use the same product IDs in Play Console and App Store Connect. Grant each product
+in `PlatformServices.grant_purchase()` and take it back in `revoke_purchase()`. Both
+stores, restores and the dev menu's simulated purchases call these, and the included
+handlers are commented ad-free examples. On Android, finish the commented flow in
+`GooglePlayBilling._process_purchase()`, which acknowledges a purchase and then calls
+`grant_purchase()`.
+
+For store UI, connect to `PlatformServices.purchase_granted`, `purchase_cancelled`,
+`purchase_failed`, `purchase_pending` and `purchase_revoked`. Each one passes the
+product id. On Android, a cancel or failure names the product whose purchase flow was
+launched last.
+
+`PlatformServices.purchase()`, `restore_purchases()`, and `request_review()`
+route to the current store. Settings shows **Restore Purchases** once
+`PURCHASE_STRINGS` has entries. App Review rejects iOS games that sell
+non-consumables without a restore control. `PlatformServices.get_display_price()`
+returns the App Store's localized price for a custom store screen; Android returns
+an empty string until product details are cached.
+
+### Play Games
 
 Configure Play Games authentication and set your Game ID in
 **Project → Export → Android → godot_play_game_services/game_id**. Register
 achievement IDs, leaderboard IDs, and game-specific cloud snapshots in
 `GooglePlayServices`. Built-in config sync transfers audio preferences only.
+
+### iOS: App Store, Game Center, and iCloud
+
+`AppleStoreKit` (StoreKit 2) and `AppleGameServices` (Game Center and iCloud) mirror
+the Google Play autoloads, and `PlatformServices` routes to them on iOS. They start
+only on iOS. They reach GodotApplePlugins at runtime, so Android builds compile
+without it.
+
+- **Purchases:** StoreKit replays unfinished transactions at launch and
+  re-delivers non-consumables and subscriptions after a reinstall. Each
+  transaction is granted once per session and then finished. Unverified
+  transactions are never granted. Ask to Buy approvals, offer codes, refunds,
+  and promoted in-app purchases arrive through the same handler.
+- **Game Center:** authenticates at launch for adult sessions, including right
+  after the first-launch age gate. Child sessions never sign in. Register IDs in
+  `AppleGameServices.ACHIEVEMENT_IDS` and `LEADERBOARD_IDS`. Incremental
+  achievements also need a total step count in `ACHIEVEMENT_STEPS`, because
+  Game Center tracks percent complete. `set_access_point_active()` toggles the
+  Game Center access point.
+- **iCloud:** audio preferences sync through iCloud key-value storage and need no
+  Game Center sign-in. Game data can use Game Center saved games
+  (`save_game_data()`, `saved_game_loaded`, names in `cloud_paths`). Conflicts
+  keep the newest save. Saved games also need the iCloud Documents capability.
+
+`addons/app_store_export` handles the iOS export:
+
+- Forces the Game Center entitlement and iOS 17, the GodotApplePlugins minimum.
+- Adds `NSUserTrackingUsageDescription` for the tracking prompt that AdMob's
+  consent flow can show. Edit the text in **Project Settings → App Store → iOS**.
+- Warns in the export dialog until the iCloud key-value entitlement is in
+  **Entitlements → Additional**. `export_presets.cfg` shows the value.
+
+Godot already declares `ITSAppUsesNonExemptEncryption`.
+
+In the Apple Developer portal, enable **Game Center**, **In-App Purchase**, and
+**iCloud (Key-value storage)** on the App ID before generating provisioning
+profiles. A profile missing a capability fails signing. In App Store Connect,
+create the products, achievements, and leaderboards with the same IDs. Declare
+PostHog analytics in the App Privacy section and in Godot's **Privacy** export
+options, which generate `PrivacyInfo.xcprivacy`.
+
+Data deletion removes the iCloud preferences and the saved games named in
+`cloud_paths`. Game Center achievements and scores belong to the player's Apple
+Account and cannot be erased by the app.
 
 ### Analytics and data deletion
 
@@ -83,7 +305,7 @@ provider-side process.
 
 ## Tests
 
-Requires Godot 4.7.1 and Python 3:
+Requires Godot 4.8 and Python 3:
 
 ```bash
 ./run_tests.sh
@@ -92,7 +314,13 @@ GODOT_BIN=/path/to/godot ./run_tests.sh
 
 The runner finds Godot on PATH or in the standard macOS app location. It imports
 a fresh project copy and checks startup, navigation, audio, analytics guards,
-and deletion using temporary save data. Existing saves are left untouched.
+store and Game Center logic, and deletion using temporary save data. Existing
+saves are left untouched. Installed native addons are checked to load. Without
+them, the remaining checks still run.
+
+`tests/core_checks.tscn` covers the parts every template shares: save round trips,
+slots, backup recovery, migrations, profile data and language switching. Keep it
+identical across templates. Translation gaps are reported before Godot starts.
 
 For additional tests, install gdUnit4 and add suites under `tests/unit/`:
 
@@ -102,8 +330,8 @@ For additional tests, install gdUnit4 and add suites under `tests/unit/`:
 
 ## CI and releases
 
-GitHub Actions runs the template checks on pushes and pull requests.
-Deployment is disabled by default.
+GitHub Actions installs the native addons, then runs the template checks on
+pushes and pull requests. Deployment is disabled by default.
 
 To enable store releases:
 
@@ -114,6 +342,9 @@ To enable store releases:
    required secrets, and rename the example to `release.yml`.
 4. Set repository variables `ENABLE_ANDROID_DEPLOYMENT` and/or
    `ENABLE_IOS_DEPLOYMENT` to `true` for configured platforms.
+5. Before enabling iOS, make sure the shared workflow runs
+   `python3 scripts/install_addons.py` before it exports. Otherwise the build
+   ships without StoreKit and Game Center.
 
 With releases enabled, pushes to `main` target Play internal/TestFlight;
 `v*` tags target Play production/App Store review. Pin the shared workflow's
@@ -130,6 +361,7 @@ pipeline setup.
 [AdMob](https://github.com/poingstudios/godot-admob-plugin) ·
 [Play Billing](https://github.com/godot-sdk-integrations/godot-google-play-billing) ·
 [Play Games](https://github.com/godot-sdk-integrations/godot-play-game-services) ·
+[GodotApplePlugins](https://github.com/migueldeicaza/GodotApplePlugins) ·
 [PostHog](https://github.com/dudasaus/godot-posthog-analytics)
 
 Godot splash artwork: [Kenney](https://github.com/KenneyNL/Godot-SplashScreens).

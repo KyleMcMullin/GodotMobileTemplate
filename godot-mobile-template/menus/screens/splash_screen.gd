@@ -41,7 +41,9 @@ var transition_started: bool = false
 
 func _ready() -> void:
 	for label: RichTextLabel in [policies_label, child_notice_label, analytics_label]:
-		label.text = label.text.replace("https://example.com/privacy", AppConfig.PRIVACY_POLICY_URL).replace("https://example.com/terms", AppConfig.TERMS_URL)
+		# Translate before swapping in the real links, or the text no longer matches its translation
+		label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		label.text = tr(label.text).replace("https://example.com/privacy", AppConfig.PRIVACY_POLICY_URL).replace("https://example.com/terms", AppConfig.TERMS_URL)
 	# Age gate goes first; nothing else shows until the child flag is known.
 	policies_label.meta_clicked.connect(_open_link)
 	child_notice_label.meta_clicked.connect(_open_link)

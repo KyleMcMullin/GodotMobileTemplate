@@ -7,7 +7,6 @@ signal passed
 signal failed
 signal cancelled
 
-const QUESTION_TEXT: String = "What is 25 - 20?"
 const CORRECT_ANSWER: int = 5
 
 @onready var question_label: Label = $CanvasLayer/Control/PanelContainer/VBoxContainer/QuestionLabel
@@ -15,7 +14,7 @@ const CORRECT_ANSWER: int = 5
 @onready var wrong_answer_label: Label = $CanvasLayer/Control/PanelContainer/VBoxContainer/WrongAnswerLabel
 
 func _ready() -> void:
-	question_label.text = QUESTION_TEXT
+	question_label.text = tr("What is 25 - 20?")
 
 func _on_confirm_pressed() -> void:
 	var entered: String = answer_input.text.strip_edges()

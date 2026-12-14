@@ -11,16 +11,37 @@ import sys
 import tempfile
 
 
+# Addon errors Godot 4.8 started reporting, matched by exact line so nothing else slips past.
+# Delete an entry once its addon ships a 4.8 fix.
+KNOWN_ADDON_ERRORS = [
+    # GodotApplePlugins build-a66f619: 4.8 won't let a GDExtension shadow Object.disconnect, so only
+    # GKMatch.disconnect goes unbound. Nothing in this project uses GKMatch.
+    r"^ERROR: Object 'GKMatch' already has member 'disconnect'\.$",
+]
+
+
 def main():
     repo = Path(__file__).resolve().parents[1]
     project = repo / os.environ.get("PROJECT_PATH", "godot-mobile-template")
     godot = os.environ.get("GODOT_BIN") or shutil.which("godot")
-    if not godot and Path("/Applications/Godot.app/Contents/MacOS/Godot").exists():
-        godot = "/Applications/Godot.app/Contents/MacOS/Godot"
+    # The project targets 4.8; a newer editor would upgrade it during the import step
+    for app in ("Godot.app", "Godot 4.8.app"):
+        if not godot and Path(f"/Applications/{app}/Contents/MacOS/Godot").exists():
+            godot = f"/Applications/{app}/Contents/MacOS/Godot"
     if not godot:
         raise RuntimeError("Godot not found. Set GODOT_BIN=/path/to/godot")
     if not (project / "project.godot").is_file():
         raise RuntimeError(f"No project.godot in {project}")
+
+    # Untranslated text falls back to English, so gaps warn rather than fail, unless
+    # STRICT_TRANSLATIONS=1 (e.g. in a release pipeline)
+    translations = subprocess.run([sys.executable, str(repo / "scripts" / "update_translations.py"), "--check"],
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    if translations.returncode:
+        print("Translations have gaps (python3 scripts/update_translations.py --merge, then translate):")
+        print(translations.stdout, end="", flush=True)
+        if os.environ.get("STRICT_TRANSLATIONS") == "1":
+            raise RuntimeError("Translations are incomplete")
 
     with tempfile.TemporaryDirectory(prefix="godot-template-tests-") as temporary, ExitStack() as cleanup:
         scratch = Path(temporary).resolve()
@@ -56,7 +77,10 @@ def main():
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     text=True, timeout=timeout)
             # Godot can exit 0 on a script/resource error; treat those as failures.
-            if result.returncode or re.search(r"(?:SCRIPT ERROR:|ERROR:|FAIL:)", result.stdout):
+            output = result.stdout
+            for known in KNOWN_ADDON_ERRORS:
+                output = re.sub(known, "", output, flags=re.M)
+            if result.returncode or re.search(r"(?:SCRIPT ERROR:|ERROR:|FAIL:)", output):
                 print(result.stdout, end="", flush=True)
                 raise RuntimeError(f"Godot check failed (exit {result.returncode})")
             print("Fresh editor import passed." if "--editor" in arguments else result.stdout,
@@ -64,6 +88,7 @@ def main():
 
         run(["--editor", "--import", "--quit"])
         run(["--scene", "res://tests/template_smoke.tscn"])
+        run(["--scene", "res://tests/core_checks.tscn"])
         if (clone / "addons/gdUnit4").is_dir():
             targets = sys.argv[1:] or ["res://tests/unit"]
             arguments = ["--script", "res://addons/gdUnit4/bin/GdUnitCmdTool.gd",

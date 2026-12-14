@@ -1,6 +1,8 @@
 extends Node
 
 var billing_client: BillingClient
+## Product id of the flow last launched; Play's failure responses don't name it
+var _last_purchase: String = ""
 
 func _enter_tree() -> void:
 	if !PlatformServices.is_android():
@@ -45,7 +47,7 @@ func _on_query_product_details_response(query_result: Dictionary) -> void:
 		print("Product details query success")
 		@warning_ignore("untyped_declaration")
 		# Think this is a dictionary or string, but not 100% sure, ignoring for now
-		for available_product in query_result.result_array:
+		for available_product in query_result.product_details:
 			print(available_product)
 	else:
 		print("Product details query failed")
@@ -56,7 +58,7 @@ func _on_query_product_details_response(query_result: Dictionary) -> void:
 func _on_query_purchases_response(query_result: Dictionary) -> void:
 	if query_result.response_code == BillingClient.BillingResponseCode.OK:
 		print("Purchase query success")
-		for purchase_result: Dictionary in query_result.result_array:
+		for purchase_result: Dictionary in query_result.get("purchases", []):
 			_process_purchase(purchase_result)
 	else:
 		print("Purchase query failed")
@@ -65,11 +67,14 @@ func _on_query_purchases_response(query_result: Dictionary) -> void:
 func _on_purchase_updated(result: Dictionary) -> void:
 	if result.response_code == BillingClient.BillingResponseCode.OK:
 		print("Purchase update received")
-		for purchase_result: Dictionary in result.result_array:
+		for purchase_result: Dictionary in result.get("purchases", []):
 			_process_purchase(purchase_result)
+	elif result.response_code == BillingClient.BillingResponseCode.USER_CANCELED:
+		PlatformServices.purchase_cancelled.emit(_last_purchase)
 	else:
 		print("Purchase update error")
 		print("response_code: ", result.response_code, "debug_message: ", result.debug_message)
+		PlatformServices.purchase_failed.emit(_last_purchase)
 	
 func _on_consume_purchase_response(_result: Dictionary) -> void:
 	pass
@@ -86,15 +91,23 @@ func _on_acknowledge_purchase_response(result: Dictionary) -> void:
 ## Get purchases that have been made of the INAPP variety
 func _query_purchases() -> void:
 	billing_client.query_purchases(BillingClient.ProductType.INAPP)
+
+## Re-sends owned purchases to [method _process_purchase]
+func restore_purchases() -> void:
+	if billing_client:
+		_query_purchases()
 	
 ## Starts purchase flow for the provided item
 func purchase(item: String) -> void:
+	_last_purchase = item
 	var result: Dictionary = billing_client.purchase(item)
-	if result.response_code == BillingClient.BillingResponseCode.OK:
+	# Empty when the plugin's Android singleton is missing
+	if result.get("response_code", -1) == BillingClient.BillingResponseCode.OK:
 		print("Billing flow launch success")
 	else:
 		print("Billing flow launch failed")
-		print("response_code: ", result.response_code, "debug_message: ", result.debug_message)
+		print("response_code: ", result.get("response_code"), "debug_message: ", result.get("debug_message"))
+		PlatformServices.purchase_failed.emit(item)
 
 ## Check the product id for the purchase,
 ## If it is not acknolwedged then acknowledge it
@@ -109,7 +122,7 @@ func _process_purchase(_incoming_purchase: Dictionary) -> void:
 		## You definitely would want to be careful with this code on products that can be bought multiple times
 		## like currencies. It is currently primarily targeted towards one-time purchases
 		#elif incoming_purchase.is_acknowledged:
-			#AdManager.get_ad_free()
+			#PlatformServices.grant_purchase(PlatformServices.PURCHASE_STRINGS[PlatformServices.PURCHASE.AD_FREE])
 	
 ## Grant the reward on successful purchase
 func _handle_purchase_token(purchase_token: String, purchase_successful: bool) -> void:
@@ -117,4 +130,4 @@ func _handle_purchase_token(purchase_token: String, purchase_successful: bool) -
 	print("purchase_successful: ", purchase_successful)
 	# purchase_token here is a bit of an unknown, I think this is how it works but haven't verified this snippet
 	#if purchase_successful and purchase_token == PlatformServices.PURCHASE_STRINGS[PlatformServices.PURCHASE.AD_FREE]:
-		#AdManager.get_ad_free()
+		#PlatformServices.grant_purchase(PlatformServices.PURCHASE_STRINGS[PlatformServices.PURCHASE.AD_FREE])

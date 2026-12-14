@@ -68,7 +68,7 @@ workflows:
           app-version: << pipeline.parameters.app-version >>
           build-number: << pipeline.parameters.build-number >>
           context: godot-mobile-release
-          godot-version: '4.7.1'
+          godot-version: '4.8'
           project-path: 'godot-mobile-template'
           # CHANGE ME: exact preset name= from export_presets.cfg, case-sensitive.
           preset-name: 'Android'
@@ -103,7 +103,7 @@ workflows:
           app-version: << pipeline.parameters.app-version >>
           build-number: << pipeline.parameters.build-number >>
           context: godot-mobile-release
-          godot-version: '4.7.1'
+          godot-version: '4.8'
           project-path: 'godot-mobile-template'
           preset-name: 'iOS'
 

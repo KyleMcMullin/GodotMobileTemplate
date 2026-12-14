@@ -1,0 +1,157 @@
+msgid ""
+msgstr ""
+"Language: es\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8-bit\n"
+
+msgid "System default"
+msgstr "Predeterminado del sistema"
+
+msgid "What is 25 - 20?"
+msgstr "¿Cuánto es 25 - 20?"
+
+msgid "Parental Gate"
+msgstr "Control parental"
+
+msgid "Try again"
+msgstr "Inténtalo de nuevo"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Confirm"
+msgstr "Confirmar"
+
+msgid "Currently opted in"
+msgstr "Participación activada"
+
+msgid "Currently opted out"
+msgstr "Participación desactivada"
+
+msgid "Analytics are disabled for this age group."
+msgstr "Las analíticas están desactivadas para este grupo de edad."
+
+msgid "Gameplay analytics"
+msgstr "Analíticas de juego"
+
+msgid "Optional gameplay events help improve the game. You can change your choice here at any time."
+msgstr "Los eventos de juego opcionales ayudan a mejorar el juego. Puedes cambiar tu elección aquí en cualquier momento."
+
+msgid "Opt in"
+msgstr "Participar"
+
+msgid "Opt out"
+msgstr "No participar"
+
+msgid "Back"
+msgstr "Volver"
+
+msgid "Credits"
+msgstr "Créditos"
+
+msgid ""
+"Made with Godot Engine.\n"
+"\n"
+"Mobile integrations: Poing Studios AdMob, Godot SDK Integrations Play Billing and Play Games Services, GodotApplePlugins (StoreKit and Game Center), and Godot PostHog Analytics.\n"
+"\n"
+"Godot splash artwork: Kenney.\n"
+"\n"
+"Add your game, asset and audio credits here. Plugin licenses are included in addons/."
+msgstr ""
+"Hecho con Godot Engine.\n"
+"\n"
+"Integraciones móviles: Poing Studios AdMob, Godot SDK Integrations Play Billing y Play Games Services, GodotApplePlugins (StoreKit y Game Center) y Godot PostHog Analytics.\n"
+"\n"
+"Arte de la pantalla de inicio de Godot: Kenney.\n"
+"\n"
+"Añade aquí los créditos de tu juego, recursos y audio. Las licencias de los plugins están incluidas en addons/."
+
+msgid "Delete my data"
+msgstr "Eliminar mis datos"
+
+msgid "Delete this device's saved progress, settings and analytics identifier? Your purchase and age-group setting are kept. The app will close, and setup will appear next time. If signed in, deletion of known cloud saves is also requested. This cannot be undone."
+msgstr "¿Eliminar el progreso guardado, los ajustes y el identificador de analíticas de este dispositivo? Se conservan tu compra y tu grupo de edad. La app se cerrará y la configuración inicial aparecerá la próxima vez. Si has iniciado sesión, también se solicitará eliminar las partidas en la nube conocidas. Esta acción no se puede deshacer."
+
+msgid "Delete data and close"
+msgstr "Eliminar datos y cerrar"
+
+msgid "Main Menu"
+msgstr "Menú principal"
+
+msgid "Settings"
+msgstr "Ajustes"
+
+msgid "Privacy"
+msgstr "Privacidad"
+
+msgid "Privacy policy"
+msgstr "Política de privacidad"
+
+msgid "Terms and conditions"
+msgstr "Términos y condiciones"
+
+msgid "Manage ad consent"
+msgstr "Gestionar consentimiento de anuncios"
+
+msgid "Restore Purchases - Done"
+msgstr "Restaurar compras: listo"
+
+msgid "Restore Purchases - Try Again"
+msgstr "Restaurar compras: inténtalo de nuevo"
+
+msgid "Sound"
+msgstr "Sonido"
+
+msgid "Music"
+msgstr "Música"
+
+msgid "Sound effects"
+msgstr "Efectos de sonido"
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Restore Purchases"
+msgstr "Restaurar compras"
+
+msgid ""
+"Put things here like \n"
+"terms & conditions,\n"
+"privacy policy, etc."
+msgstr ""
+"Pon aquí cosas como\n"
+"términos y condiciones,\n"
+"política de privacidad, etc."
+
+msgid "Accept"
+msgstr "Aceptar"
+
+msgid "Please enter your age:"
+msgstr "Introduce tu edad:"
+
+msgid "Please enter a valid age"
+msgstr "Introduce una edad válida"
+
+msgid "Continue"
+msgstr "Continuar"
+
+msgid "Some features like cloud save, leaderboards, and personalized ads are unavailable. See our [url=https://example.com/privacy]Privacy Policy[/url] and [url=https://example.com/terms]Terms & Conditions[/url]."
+msgstr "Algunas funciones, como el guardado en la nube, las clasificaciones y los anuncios personalizados, no están disponibles. Consulta nuestra [url=https://example.com/privacy]Política de privacidad[/url] y nuestros [url=https://example.com/terms]Términos y condiciones[/url]."
+
+msgid ""
+"Participate in gameplay analytics?\n"
+"\n"
+"Optional gameplay events use a random device identifier to help improve the game. You can change this later in Settings. See our [url=https://example.com/privacy]Privacy Policy[/url]."
+msgstr ""
+"¿Participar en las analíticas de juego?\n"
+"\n"
+"Los eventos de juego opcionales usan un identificador aleatorio del dispositivo para ayudar a mejorar el juego. Puedes cambiarlo más tarde en Ajustes. Consulta nuestra [url=https://example.com/privacy]Política de privacidad[/url]."
+
+msgid "Opt Out"
+msgstr "No participar"
+
+msgid "Opt In"
+msgstr "Participar"
+
+msgid "COMPANY"
+msgstr "EMPRESA"

@@ -41,7 +41,7 @@ autowrap_mode = 2
 [node name="Credits" type="Label" parent="Margin/Scroll/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Made with Godot Engine.\n\nMobile integrations: Poing Studios AdMob, Godot SDK Integrations Play Billing and Play Games Services, and Godot PostHog Analytics.\n\nGodot splash artwork: Kenney.\n\nAdd your game, asset and audio credits here. Plugin licenses are included in addons/."
+text = "Made with Godot Engine.\n\nMobile integrations: Poing Studios AdMob, Godot SDK Integrations Play Billing and Play Games Services, GodotApplePlugins (StoreKit and Game Center), and Godot PostHog Analytics.\n\nGodot splash artwork: Kenney.\n\nAdd your game, asset and audio credits here. Plugin licenses are included in addons/."
 autowrap_mode = 2
 
 [node name="BackButton" type="Button" parent="Margin/Scroll/Rows"]

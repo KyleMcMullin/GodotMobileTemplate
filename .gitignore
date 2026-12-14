@@ -72,3 +72,9 @@ Thumbs.db
 .vscode/
 __pycache__/
 *.pyc
+
+# ---------------------------------------------------------------------------
+# Native addons installed by scripts/install_addons.py (pinned in
+# scripts/native_addons.json). Hundreds of MB of SDK binaries; never commit.
+# ---------------------------------------------------------------------------
+godot-mobile-template/addons/GodotApplePlugins*/

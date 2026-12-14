@@ -25,11 +25,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/godot-bin
-          key: godot-4.7.1-linux
+          key: godot-4.8-linux
       - name: Download Godot
         if: steps.godot.outputs.cache-hit != 'true'
         env:
-          GODOT_VERSION: '4.7.1'
+          GODOT_VERSION: '4.8'
         run: |
           set -euo pipefail
           mkdir -p ~/godot-bin
@@ -38,6 +38,15 @@ jobs:
           unzip -q /tmp/godot.zip -d ~/godot-bin
           mv ~/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot-bin/godot
           chmod +x ~/godot-bin/godot
+      # Native SDKs are not in git; scripts/native_addons.json pins each by checksum.
+      # Installing them here also proves the Linux stubs load in a headless editor.
+      - name: Cache native addons
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/godot-native-addons
+          key: native-addons-${{ hashFiles('scripts/native_addons.json') }}
+      - name: Install native addons
+        run: python3 scripts/install_addons.py
       - name: Run fresh import and template regression checks
         env:
           GODOT_BIN: /home/runner/godot-bin/godot

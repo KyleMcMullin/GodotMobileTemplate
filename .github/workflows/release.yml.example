@@ -24,7 +24,7 @@ jobs:
     uses: KyleMcMullin/godot-ci/.github/workflows/godot-ci.yml@main
     secrets: inherit
     with:
-      godot-version: '4.7.1'
+      godot-version: '4.8'
       project-path: 'godot-mobile-template'
       android-preset-name: 'Android'
       ios-preset-name: 'iOS'

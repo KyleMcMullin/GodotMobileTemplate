@@ -41,7 +41,7 @@ autowrap_mode = 2
 [node name="Explanation" type="Label" parent="Margin/Scroll/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Delete this device's settings and analytics identifier? Your purchase and age-group setting are kept. The app will close, and setup will appear next time. If signed in, deletion of known cloud saves is also requested. This cannot be undone."
+text = "Delete this device's saved progress, settings and analytics identifier? Your purchase and age-group setting are kept. The app will close, and setup will appear next time. If signed in, deletion of known cloud saves is also requested. This cannot be undone."
 autowrap_mode = 2
 
 [node name="ConfirmButton" type="Button" parent="Margin/Scroll/Rows"]

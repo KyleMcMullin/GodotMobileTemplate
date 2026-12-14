@@ -12,6 +12,8 @@ signal manual_form_loaded
 
 ## Emitted once the AdMob SDK has finished initializing and ads may be loaded.
 signal ads_initialized
+## Emitted when the age gate is answered, so account services can start on first launch
+signal age_gate_resolved(is_child: bool)
 
 var is_development: bool = false
 
@@ -25,6 +27,9 @@ var _consent_form_shown: bool = false
 var _rewarded_in_flight: bool = false
 
 var has_ad_free: bool = false
+## Dev-menu age override (true, false, or null for none) and the saved answer it hides
+var _child_override: Variant = null
+var _saved_is_child: bool = false
 var has_temp_ad_free: bool = false
 
 ## Single source of truth for the age-gate result; other systems read this directly.
@@ -95,6 +100,9 @@ func _load_config_file() -> bool:
 
 	has_ad_free = config.get_value("ads", "ad_free", false)
 	is_child = config.get_value("child_safety", "is_child", false)
+	if _child_override is bool:
+		_saved_is_child = is_child
+		is_child = _child_override
 	age_verified = config.get_value("child_safety", "age_verified", false)
 	return true
 
@@ -102,7 +110,7 @@ func _load_config_file() -> bool:
 func _save_config_file() -> void:
 	var _err: Error = config.load(config_path)
 	config.set_value("ads", "ad_free", has_ad_free)
-	config.set_value("child_safety", "is_child", is_child)
+	config.set_value("child_safety", "is_child", _real_is_child())
 	config.set_value("child_safety", "age_verified", age_verified)
 	config.save(config_path)
 	#PlatformServices.cloud_save_config()
@@ -111,11 +119,26 @@ func _save_config_file() -> void:
 ## Starts the consent flow, deliberately deferred until now so the first UMP
 ## request is tagged correctly.
 func set_child_directed(under_age: bool) -> void:
-	is_child = under_age
+	_saved_is_child = under_age
+	is_child = _child_override if _child_override is bool else under_age
 	age_verified = true
 	_save_config_file()
 	_apply_child_directed_request_configuration()
 	start_consent_flow()
+	age_gate_resolved.emit(is_child)
+
+## Debug override of [member is_child] so either age path can be tested: true, false, or
+## null to go back to the saved answer, which is never changed
+func set_child_override(child: Variant) -> void:
+	if not _child_override is bool:
+		_saved_is_child = is_child
+	_child_override = child
+	is_child = child if child is bool else _saved_is_child
+	_apply_child_directed_request_configuration()
+
+## The age-gate answer as saved, ignoring any dev-menu override
+func _real_is_child() -> bool:
+	return _saved_is_child if _child_override is bool else is_child
 
 func _apply_child_directed_request_configuration() -> void:
 	var request_configuration: RequestConfiguration = RequestConfiguration.new()
@@ -145,7 +168,7 @@ func delete_all_user_data() -> void:
 func _wipe_config_preserving_purchase_and_age_gate() -> void:
 	var had_ad_free: bool = has_ad_free
 	var was_age_verified: bool = age_verified
-	var was_child: bool = is_child
+	var was_child: bool = _real_is_child()
 	if FileAccess.file_exists(config_path):
 		DirAccess.remove_absolute(config_path)
 	config.clear()
@@ -165,6 +188,14 @@ func get_ad_free() -> void:
 	ad_free_changed.emit(true)
 	_save_config_file()
 	
+## Call this when a store reports the ad-free purchase was refunded or revoked
+func revoke_ad_free() -> void:
+	if not has_ad_free:
+		return
+	has_ad_free = false
+	ad_free_changed.emit(false)
+	_save_config_file()
+
 # This is ad_free that expires when the session (app) closes, does not save to config file
 func get_temporary_ad_free() -> void:
 	has_temp_ad_free = true
@@ -175,8 +206,14 @@ func get_temporary_ad_free() -> void:
 func show_rewarded_ad(ad: REWARDED_AD, on_earned: Callable) -> void:
 	if not on_earned.is_valid() or _rewarded_in_flight:
 		return
+	if has_ad_free:
+		on_earned.call()
+		return
+	if DevMenu.simulates_rewarded_ads():
+		DevMenu.simulate_rewarded_ad(on_earned)
+		return
 	# Off-device there is no ad inventory, so gated features would be unreachable
-	if has_ad_free or is_development or not (PlatformServices.is_android() or PlatformServices.is_ios()):
+	if is_development or not (PlatformServices.is_android() or PlatformServices.is_ios()):
 		on_earned.call()
 		return
 

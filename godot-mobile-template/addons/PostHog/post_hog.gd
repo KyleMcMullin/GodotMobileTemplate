@@ -18,6 +18,8 @@ var consent_answered: bool = false
 
 signal error_occurred(e: Error)
 signal api_response(response: Variant)
+## Every capture call, sent or not, so debug tools can show what the game reports
+signal event_captured(event_name: String, properties: Dictionary, sent: bool)
 
 ## Properties included in every event.
 var auto_include_properties: Dictionary = {}
@@ -89,7 +91,9 @@ func enable() -> void:
 
 ## Captures a PostHog event
 func capture(event_name: String, properties: Dictionary = {}) -> void:
-	if not enabled or AdManager.is_child or api_key.is_empty() or capture_url.is_empty():
+	var sending: bool = enabled and not AdManager.is_child and not api_key.is_empty() and not capture_url.is_empty()
+	event_captured.emit(event_name, properties, sending)
+	if not sending:
 		return
 	# Minted on first consented capture rather than at startup, so a player who
 	# never opts in leaves no persistent identifier on disk.

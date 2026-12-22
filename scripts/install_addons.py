@@ -4,7 +4,8 @@
 Native SDKs run to hundreds of megabytes, so they stay out of git and are fetched
 from their upstream releases at an exact version and checksum. Archives are cached
 under ~/.cache/godot-native-addons, so reinstalling (or CI with a warm cache) needs
-no network.
+no network. Each entry copies `folders` from the archive's `root` into the project's
+`dest` folder, which defaults to addons/ (iOS plugins go to ios/plugins/ instead).
 
     python3 scripts/install_addons.py          # install anything missing or outdated
     python3 scripts/install_addons.py --check  # exit 1 unless everything is installed
@@ -62,9 +63,14 @@ def stamp_for(addon):
                       sort_keys=True)
 
 
+def destination(addon, project):
+    """The project folder an addon's folders are copied into."""
+    return project / addon.get("dest", "addons")
+
+
 def installed(addon, project):
     for folder in addon["folders"]:
-        stamp = project / "addons" / folder / STAMP
+        stamp = destination(addon, project) / folder / STAMP
         if not stamp.is_file() or stamp.read_text().strip() != stamp_for(addon):
             return False
     return True
@@ -128,14 +134,14 @@ def install(addon, project):
             if not source.is_dir():
                 raise RuntimeError(f"{addon['name']}: {folder} is not in the archive")
             prune(source, addon.get("exclude", []))
-            target = project / "addons" / folder
+            target = destination(addon, project) / folder
             if target.exists():
                 shutil.rmtree(target)
             shutil.copytree(source, target, symlinks=True)
             for patch in addon.get("patches", []):
                 if not patch["file"].startswith(folder + "/"):
                     continue
-                path = project / "addons" / patch["file"]
+                path = destination(addon, project) / patch["file"]
                 text = path.read_text()
                 if patch["find"] not in text:
                     raise RuntimeError(f"{addon['name']}: patch target missing in {patch['file']}; "

@@ -177,17 +177,24 @@ DevMenu.append(&"economy", "+50 coins · level reward")
 
 ## Mobile integrations
 
-Bundled versions: **AdMob 5.1.0**, **Play Billing 3.3.0**, and
-**Play Games Services 3.4.0**. Installed by script: **GodotApplePlugins
-build-a66f619** (StoreKit 2, Game Center, iCloud key-value storage). PostHog uses a
-locally adapted integration. Plugin licenses are included in `addons/`.
+Bundled versions: **AdMob 5.1.0**, **Godotx RevenueCat 2.6.0** (RevenueCat
+Android SDK 10.14.1, iOS SDK 5.81.1), and **Play Games Services 3.4.0**. Installed
+by script: **GodotApplePlugins build-a66f619** (StoreKit review prompt, Game Center,
+iCloud key-value storage) and RevenueCat's iOS frameworks. PostHog uses a
+locally adapted integration. Third-party licenses ship in `licenses/`; see [Licenses](#licenses).
 
 ### Native addons
 
 `scripts/install_addons.py` downloads the SDKs pinned in
 `scripts/native_addons.json`, checks each archive's SHA-256, and installs it into
-`addons/`. The folders are gitignored because the Apple runtime alone is about
-250 MB. Archives are cached in `~/.cache/godot-native-addons`, so reinstalling
+`addons/`, or the entry's `dest` folder: RevenueCat's iOS plugin goes to
+`ios/plugins/revenue_cat/`. The folders are gitignored because the Apple runtime
+alone is about 250 MB and RevenueCat's iOS frameworks about 1 GB.
+`ios/plugins/.gdignore` keeps the editor from importing them; Godot's iOS export
+reads that folder straight from disk. RevenueCat's editor plugin
+(`addons/godotx_revenue_cat/`) and Android library (`android/revenue_cat/`) are
+small and committed, so Android builds need no install step. Keep them at the same
+release as the manifest entry when upgrading. Archives are cached in `~/.cache/godot-native-addons`, so reinstalling
 works offline.
 
 ```bash
@@ -195,8 +202,8 @@ python3 scripts/install_addons.py          # install missing or outdated addons
 python3 scripts/install_addons.py --check  # exit 1 unless all are installed
 ```
 
-The project opens, runs, and passes its tests without them. iOS purchases and
-Game Center are then unavailable, and an iOS export logs
+The project opens, runs, and passes its tests without them. iOS purchases, the
+review prompt and Game Center are then unavailable, and an iOS export logs
 `App Store export: missing ...`. Godot cannot fail an export from a plugin, so any
 pipeline that exports iOS must run the installer first. To upgrade, change the URL,
 version, and `sha256` in the manifest together.
@@ -219,25 +226,55 @@ consent-management entry point when available.
 
 ### Purchases
 
-Register store products in `PlatformServices.PURCHASE` and `PURCHASE_STRINGS`.
-Use the same product IDs in Play Console and App Store Connect. Grant each product
-in `PlatformServices.grant_purchase()` and take it back in `revoke_purchase()`. Both
-stores, restores and the dev menu's simulated purchases call these, and the included
-handlers are commented ad-free examples. On Android, finish the commented flow in
-`GooglePlayBilling._process_purchase()`, which acknowledges a purchase and then calls
-`grant_purchase()`.
+Google Play and App Store purchases both run through
+[RevenueCat](https://www.revenuecat.com), using the `RevenueCat` autoload
+(`globals/revenue_cat.gd`) and the
+[Godotx RevenueCat](https://github.com/godot-x/revenuecat) plugin. It replaced the
+Play Billing addon, which can't share a build with it: both bring Google's billing
+library, and Gradle keeps only the newer one.
+
+To set it up:
+
+1. In RevenueCat, create a project with a Play Store app and an App Store app.
+   Upload the Play service-account JSON and the App Store In-App Purchase key there.
+2. Paste the public SDK keys (`goog_...`, `appl_...`) into
+   `AppConfig.REVENUECAT_API_KEY_ANDROID` and `REVENUECAT_API_KEY_IOS`. Purchases
+   stay off until they're set. Never use the secret key in the game.
+3. Register each product in `PlatformServices.PURCHASE` and `PURCHASE_STRINGS`, with
+   the same product ID in Play Console, App Store Connect and RevenueCat.
+4. For each non-consumable or subscription, create a RevenueCat entitlement, attach
+   the product to it, and map it in `PlatformServices.PURCHASE_ENTITLEMENTS`. Leave
+   consumables out of that map.
+
+Grant each product in `PlatformServices.grant_purchase()`. Purchases, restores and the
+dev menu's simulated purchases all call it, and the included handler is a commented
+ad-free example. An entitlement product is granted whenever RevenueCat reports its
+entitlement active: at launch, after a purchase or restore, and when it's bought on
+another device. It is granted once per session, so its reward must tolerate being
+granted again at the next launch. A consumable is granted once for each successful
+purchase.
+
+RevenueCat never revokes. It reports an offline launch the same way as a missing
+entitlement, so revoking would take paid unlocks from offline players. Your save
+holds what was bought. `revoke_purchase()` remains for the dev menu's **Refund all
+purchases**, and for your own refund handling if you add it.
 
 For store UI, connect to `PlatformServices.purchase_granted`, `purchase_cancelled`,
 `purchase_failed`, `purchase_pending` and `purchase_revoked`. Each one passes the
-product id. On Android, a cancel or failure names the product whose purchase flow was
-launched last.
+product id. `RevenueCat.prices_loaded` fires once localized prices arrive, and then
+`PlatformServices.get_display_price()` returns them for a custom store screen.
 
 `PlatformServices.purchase()`, `restore_purchases()`, and `request_review()`
 route to the current store. Settings shows **Restore Purchases** once
-`PURCHASE_STRINGS` has entries. App Review rejects iOS games that sell
-non-consumables without a restore control. `PlatformServices.get_display_price()`
-returns the App Store's localized price for a custom store screen; Android returns
-an empty string until product details are cached.
+`PURCHASE_STRINGS` has entries, and reports the result from
+`RevenueCat.restore_finished`. App Review rejects iOS games that sell
+non-consumables without a restore control. Debug builds turn on RevenueCat's debug
+logging.
+
+`purchase()` buys by product ID. A Google Play subscription with more than one base
+plan needs the plugin's `purchase_package()` instead; see
+`addons/godotx_revenue_cat/README.md`. The plugin can also show RevenueCat's hosted
+paywalls (`present_paywall()`).
 
 ### Play Games
 
@@ -248,16 +285,14 @@ achievement IDs, leaderboard IDs, and game-specific cloud snapshots in
 
 ### iOS: App Store, Game Center, and iCloud
 
-`AppleStoreKit` (StoreKit 2) and `AppleGameServices` (Game Center and iCloud) mirror
-the Google Play autoloads, and `PlatformServices` routes to them on iOS. They start
-only on iOS. They reach GodotApplePlugins at runtime, so Android builds compile
+`AppleStoreKit` (the review prompt) and `AppleGameServices` (Game Center and iCloud)
+mirror the Google Play autoloads, and `PlatformServices` routes to them on iOS. They
+start only on iOS. They reach GodotApplePlugins at runtime, so Android builds compile
 without it.
 
-- **Purchases:** StoreKit replays unfinished transactions at launch and
-  re-delivers non-consumables and subscriptions after a reinstall. Each
-  transaction is granted once per session and then finished. Unverified
-  transactions are never granted. Ask to Buy approvals, offer codes, refunds,
-  and promoted in-app purchases arrive through the same handler.
+- **Purchases:** run through RevenueCat, as on Android (see [Purchases](#purchases)).
+  `AppleStoreKit` never starts StoreKit's transaction listener, which would finish
+  transactions before RevenueCat could record them.
 - **Game Center:** authenticates at launch for adult sessions, including right
   after the first-launch age gate. Child sessions never sign in. Register IDs in
   `AppleGameServices.ACHIEVEMENT_IDS` and `LEADERBOARD_IDS`. Incremental
@@ -271,7 +306,8 @@ without it.
 
 `addons/app_store_export` handles the iOS export:
 
-- Forces the Game Center entitlement and iOS 17, the GodotApplePlugins minimum.
+- Forces the Game Center entitlement, iOS 17 (the GodotApplePlugins minimum), and
+  the `GodotxRevenueCat` iOS plugin.
 - Adds `NSUserTrackingUsageDescription` for the tracking prompt that AdMob's
   consent flow can show. Edit the text in **Project Settings → App Store → iOS**.
 - Warns in the export dialog until the iCloud key-value entitlement is in
@@ -302,6 +338,23 @@ retains purchase and age-group flags, and closes the app. It requests deletion
 of known cloud snapshots when signed in, without verifying server completion.
 Erasing events already stored by an analytics provider requires a separate
 provider-side process.
+
+## Licenses
+
+Godot's MIT license asks every game to carry its copyright notice, and most fonts, plugins and
+asset packs ask the same. Each notice is a text file in `licenses/`, and every export preset
+ships the folder (`include_filter="licenses/*.txt"`). This is the same setup as It Catches Up.
+
+- `GODOT_COPYRIGHT.txt` holds Godot's notice and the licence of every component the engine is
+  built from, written from the running engine. Rerun it after each Godot update:
+  `godot --headless --path godot-mobile-template --script res://utils/godot_copyright.gd`
+- `<Name>-LICENSE.txt` or `<Name>-OFL.txt`: one file per plugin, SDK, font or asset pack.
+- Credits has a **Godot Engine license** button that opens godotengine.org/license.
+- When you add a font, plugin or asset pack, copy its licence into `licenses/` and add the file
+  name to `LICENSE_FILES` in `tests/template_smoke.gd`. The smoke test fails when a listed file is
+  missing or empty, when a preset doesn't export the folder, or when `GODOT_COPYRIGHT.txt` came
+  from a different Godot build.
+- Your game's own licence is `LICENSE` at the repository root. The template's is MIT; replace it.
 
 ## Tests
 
@@ -344,7 +397,7 @@ To enable store releases:
    `ENABLE_IOS_DEPLOYMENT` to `true` for configured platforms.
 5. Before enabling iOS, make sure the shared workflow runs
    `python3 scripts/install_addons.py` before it exports. Otherwise the build
-   ships without StoreKit and Game Center.
+   ships without purchases and Game Center.
 
 With releases enabled, pushes to `main` target Play internal/TestFlight;
 `v*` tags target Play production/App Store review. Pin the shared workflow's
@@ -359,7 +412,7 @@ pipeline setup.
 ## References
 
 [AdMob](https://github.com/poingstudios/godot-admob-plugin) ·
-[Play Billing](https://github.com/godot-sdk-integrations/godot-google-play-billing) ·
+[RevenueCat](https://github.com/godot-x/revenuecat) ·
 [Play Games](https://github.com/godot-sdk-integrations/godot-play-game-services) ·
 [GodotApplePlugins](https://github.com/migueldeicaza/GodotApplePlugins) ·
 [PostHog](https://github.com/dudasaus/godot-posthog-analytics)

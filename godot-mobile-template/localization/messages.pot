@@ -73,11 +73,15 @@ msgstr ""
 msgid ""
 "Made with Godot Engine.\n"
 "\n"
-"Mobile integrations: Poing Studios AdMob, Godot SDK Integrations Play Billing and Play Games Services, GodotApplePlugins (StoreKit and Game Center), and Godot PostHog Analytics.\n"
+"Mobile integrations: Poing Studios AdMob, RevenueCat (through Godotx RevenueCat), Godot SDK Integrations Play Games Services, GodotApplePlugins (StoreKit and Game Center), and Godot PostHog Analytics.\n"
 "\n"
 "Godot splash artwork: Kenney.\n"
 "\n"
-"Add your game, asset and audio credits here. Plugin licenses are included in addons/."
+"Add your game, asset and audio credits here. Third-party licenses ship with the game in licenses/."
+msgstr ""
+
+#: res://menus/screens/credits_screen.tscn
+msgid "Godot Engine license"
 msgstr ""
 
 #: res://menus/screens/delete_data_confirmation.tscn

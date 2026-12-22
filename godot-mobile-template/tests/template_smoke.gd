@@ -3,6 +3,19 @@ extends Node
 var failures: int = 0
 var checks: int = 0
 
+## Every file in licenses/ that must ship. Add one for each font, plugin, SDK or asset pack.
+const LICENSE_FILES: Array[String] = [
+	"GODOT_COPYRIGHT.txt",
+	"AdMob-LICENSE.txt",
+	"NotoSansSC-OFL.txt",
+	"GodotxRevenueCat-LICENSE.txt",
+	"RevenueCat-LICENSE.txt",
+	"GodotPlayGameServices-LICENSE.txt",
+	"PostHog-LICENSE.txt",
+	"GodotApplePlugins-LICENSE.txt",
+	"Kenney-Godot-SplashScreens-LICENSE.txt",
+]
+
 func check(condition: bool, message: String) -> void:
 	checks += 1
 	if not condition:
@@ -19,6 +32,7 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
+	_test_license_files()
 	check(not PostHog.enabled, "analytics default off")
 	check(PostHog.distinct_id.is_empty(), "no identifier before consent")
 	check(not FileAccess.file_exists(PostHog.USER_FILE_PATH), "no identifier on disk")
@@ -113,6 +127,7 @@ func _test_cloud_config() -> void:
 func _test_apple_services() -> void:
 	for service: Node in [AppleStoreKit, AppleGameServices]:
 		check(not is_instance_valid(service) or service.is_queued_for_deletion(), "Apple services leave non-iOS builds")
+	check(not is_instance_valid(RevenueCat) or RevenueCat.is_queued_for_deletion(), "RevenueCat leaves non-mobile builds")
 	check(not PlatformServices.can_restore_purchases(), "no restore control off mobile")
 	var config: ConfigFile = ConfigFile.new()
 	config.set_value("child_safety", "is_child", true)
@@ -154,18 +169,47 @@ func _test_apple_services() -> void:
 	check(not AdManager.has_ad_free and not config.get_value("ads", "ad_free", true), "refund revokes and saves ad free")
 	DirAccess.remove_absolute(AdManager.config_path)
 
-	# Play Billing's responses list purchases under "purchases"; a pending one grants nothing
-	var billing: Node = load("res://globals/google_play_billing.gd").new()
-	billing._on_query_purchases_response({"response_code": 0, "purchases": [
-		{"purchase_state": 2, "purchase_token": "t", "product_ids": ["x"], "is_acknowledged": false}]})
-	billing._on_purchase_updated({"response_code": 0, "purchases": []})
-	billing.free()
-	check(true, "Play Billing reads purchase responses")
+	_test_revenue_cat()
 
 	# Installed copies must load; a clone without them still passes the checks above
 	if DirAccess.dir_exists_absolute("res://addons/GodotApplePluginsStoreKit"):
 		for apple_class: StringName in [&"StoreKitManager", &"GameCenterManager", &"NSUbiquitousKeyValueStore"]:
 			check(ClassDB.class_exists(apple_class), "GodotApplePlugins provides " + apple_class)
+
+func _test_revenue_cat() -> void:
+	var script: GDScript = load("res://globals/revenue_cat.gd")
+	check(script.map_entitlements({0: "pro_pack", 1: "coins"}, {0: "pro"}) == {"pro": "pro_pack"}, "entitlements map to their products")
+	check(script.as_array(["a"]) == ["a"] and script.as_array(null).is_empty(), "plugin lists read as arrays")
+
+	var events: Array = []
+	var on_granted: Callable = func(id: String) -> void: events.append(["granted", id])
+	var on_cancelled: Callable = func(id: String) -> void: events.append(["cancelled", id])
+	var on_pending: Callable = func(id: String) -> void: events.append(["pending", id])
+	var on_failed: Callable = func(id: String) -> void: events.append(["failed", id])
+	PlatformServices.purchase_granted.connect(on_granted)
+	PlatformServices.purchase_cancelled.connect(on_cancelled)
+	PlatformServices.purchase_pending.connect(on_pending)
+	PlatformServices.purchase_failed.connect(on_failed)
+	var store: Node = script.new()
+	store.entitlement_products.assign({"pro": "pro_pack"})
+	store._on_customer_info({"active_entitlements": 2, "active_ids": PackedStringArray(["pro", "unmapped"])})
+	store._on_customer_info({"active_entitlements": 1, "active_ids": PackedStringArray(["pro"])})
+	store._on_customer_info({"error": "offline"})
+	store._on_customer_info({"active_entitlements": 0, "active_ids": PackedStringArray()})
+	# An entitlement product waits for customer info; a consumable is granted on purchase
+	store._on_purchase_result({"cancelled": false, "error": "", "product_id": "pro_pack"})
+	store._on_purchase_result({"cancelled": false, "error": "", "product_id": "coins"})
+	store._on_purchase_result({"cancelled": true, "error": "Purchase was cancelled.", "product_id": "coins"})
+	store._on_purchase_result({"cancelled": false, "error": "The payment is pending.", "product_id": "coins"})
+	store._on_purchase_result({"cancelled": false, "error": "not_found", "product_id": "coins"})
+	store._on_products({"error": "", "products": [{"id": "coins", "price": "$0.99"}]})
+	check(store.get_display_price("coins") == "$0.99" and store.get_display_price("pro_pack").is_empty(), "store prices are cached by product")
+	store.free()
+	for pair: Array in [[PlatformServices.purchase_granted, on_granted], [PlatformServices.purchase_cancelled, on_cancelled],
+			[PlatformServices.purchase_pending, on_pending], [PlatformServices.purchase_failed, on_failed]]:
+		(pair[0] as Signal).disconnect(pair[1])
+	check(events == [["granted", "pro_pack"], ["granted", "coins"], ["cancelled", "coins"], ["pending", "coins"], ["failed", "coins"]],
+		"RevenueCat grants each entitlement once and reports purchase outcomes")
 
 func _test_analytics_requests() -> void:
 	var request: HTTPRequest = HTTPRequest.new()
@@ -369,3 +413,20 @@ func _test_dev_menu_hooks() -> void:
 	PostHog.capture("dev_menu_check", {"level": 3})
 	var latest: Array = DevMenu._commands[DevMenu.EVENTS_ID].lines[0]
 	check((latest[0] as String).contains("dev_menu_check") and latest[1], "analytics log lists unsent events, dimmed")
+
+## Third-party notices ship as text files in the build, so each must exist and be exported.
+## Add a file to licenses/ and to this list for every font, plugin, SDK or asset pack you add.
+func _test_license_files() -> void:
+	var files: PackedStringArray = DirAccess.get_files_at("res://licenses")
+	for name: String in LICENSE_FILES:
+		check(files.has(name) and not FileAccess.get_file_as_string("res://licenses/" + name).is_empty(), "licenses/%s ships" % name)
+	var presets := ConfigFile.new()
+	presets.load("res://export_presets.cfg")
+	for section: String in presets.get_sections():
+		if section.ends_with(".options") or not presets.has_section_key(section, "include_filter"):
+			continue
+		check(String(presets.get_value(section, "include_filter")).contains("licenses/*.txt"),
+			"%s export includes the licenses folder" % presets.get_value(section, "name"))
+	var copyright: String = FileAccess.get_file_as_string("res://licenses/GODOT_COPYRIGHT.txt")
+	check(copyright == load("res://utils/godot_copyright.gd").text(),
+		"GODOT_COPYRIGHT.txt matches this Godot; rerun utils/godot_copyright.gd")

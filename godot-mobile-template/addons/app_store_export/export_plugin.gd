@@ -2,8 +2,9 @@
 extends EditorExportPlugin
 
 ## Fills the gaps between a plain Godot iOS export and one App Review accepts: the
-## entitlements and minimum OS GodotApplePlugins needs, the tracking prompt text AdMob's
-## consent flow needs, and a hard check that the native addons were installed.
+## entitlements and minimum OS GodotApplePlugins needs, the RevenueCat iOS plugin, the
+## tracking prompt text AdMob's consent flow needs, and a hard check that the native
+## addons were installed.
 
 const IOS_MIN_VERSION: String = "17.0"
 ## GodotApplePlugins folders the template's iOS code calls into
@@ -11,6 +12,9 @@ const APPLE_ADDONS: PackedStringArray = [
 	"GodotApplePluginsRuntime", "GodotApplePluginsStoreKit",
 	"GodotApplePluginsGameCenter", "GodotApplePluginsFoundation",
 ]
+## The RevenueCat iOS plugin (ios/plugins/revenue_cat), named by its .gdip file
+const REVENUECAT_PLUGIN: String = "GodotxRevenueCat"
+const REVENUECAT_FRAMEWORKS: PackedStringArray = ["RevenueCat.xcframework", "RevenueCatUI.xcframework"]
 const KVS_ENTITLEMENT: String = "com.apple.developer.ubiquity-kvstore-identifier"
 
 const TRACKING_SETTING: String = "app_store/ios/tracking_usage_description"
@@ -39,6 +43,7 @@ func _get_export_options_overrides(platform: EditorExportPlatform) -> Dictionary
 	return {
 		"entitlements/game_center": true,
 		"application/min_ios_version": IOS_MIN_VERSION,
+		"plugins/" + REVENUECAT_PLUGIN: true,
 	}
 
 func _get_export_option_warning(platform: EditorExportPlatform, option: String) -> String:
@@ -55,6 +60,9 @@ func _export_begin(features: PackedStringArray, _is_debug: bool, _path: String, 
 	for addon: String in APPLE_ADDONS:
 		if not DirAccess.dir_exists_absolute("res://addons/".path_join(addon)):
 			missing.append(addon)
+	for framework: String in REVENUECAT_FRAMEWORKS:
+		if not DirAccess.dir_exists_absolute("res://ios/plugins/revenue_cat".path_join(framework)):
+			missing.append(framework)
 	if not missing.is_empty():
 		# Without these the build still exports, then ships with no purchases or Game Center
 		push_error("App Store export: missing %s. Run scripts/install_addons.py and export again." % ", ".join(missing))

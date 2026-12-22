@@ -19,7 +19,7 @@ config/version="1.0.0"
 run/main_scene="res://menus/screens/splash_screen.tscn"
 config/use_custom_user_dir=true
 config/quit_on_go_back=false
-config/features=PackedStringArray("4.8", "Mobile")
+config/features=PackedStringArray("4.7", "Mobile")
 boot_splash/show_image=false
 boot_splash/stretch_mode=0
 boot_splash/use_filter=false
@@ -39,13 +39,13 @@ AdManager="*res://globals/ad_manager.gd"
 AudioManager="*res://globals/audio_manager.gd"
 PostHog="*res://addons/PostHog/post_hog.gd"
 PlatformServices="*res://globals/platform_services.gd"
-GooglePlayBilling="*res://globals/google_play_billing.gd"
+RevenueCat="*res://globals/revenue_cat.gd"
 GooglePlayServices="*res://globals/google_play_services.tscn"
 AppleStoreKit="*res://globals/apple_store_kit.gd"
 AppleGameServices="*res://globals/apple_game_services.gd"
 SaveManager="*res://globals/save_manager.gd"
 GameState="*res://globals/game_state.gd"
-GodotPlayGameServices="*res://addons/GodotPlayGameServices/scripts/autoloads/godot_play_game_services.gd"
+GodotPlayGameServices="*uid://hns3465jghcn"
 
 [display]
 
@@ -57,7 +57,7 @@ window/handheld/orientation=1
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/GodotGooglePlayBilling/plugin.cfg", "res://addons/GodotPlayGameServices/plugin.cfg", "res://addons/admob/plugin.cfg", "res://addons/app_store_export/plugin.cfg")
+enabled=PackedStringArray("res://addons/godotx_revenue_cat/plugin.cfg", "res://addons/GodotPlayGameServices/plugin.cfg", "res://addons/admob/plugin.cfg", "res://addons/app_store_export/plugin.cfg")
 
 [file_customization]
 

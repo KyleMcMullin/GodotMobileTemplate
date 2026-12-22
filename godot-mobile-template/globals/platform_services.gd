@@ -21,7 +21,12 @@ enum PLATFORM {
 
 enum PURCHASE {} # example: AD_FREE
 
+## Each purchase's store product id, the same in Play Console, App Store Connect and RevenueCat
 const PURCHASE_STRINGS: Dictionary = {} # example: PURCHASE.AD_FREE: "ad_free"
+## The RevenueCat entitlement each non-consumable or subscription unlocks. Ownership comes
+## from these, so restores and purchases made on another device grant the product too.
+## Leave consumables out: each successful purchase of one grants it once.
+const PURCHASE_ENTITLEMENTS: Dictionary = {} # example: PURCHASE.AD_FREE: "ad_free"
 
 const ios_platforms: Array = ["ios"] # maybe in the future add "web_ios" "macos" "web_macos"
 const android_platforms: Array = ["android"] #consider adding "web_android"
@@ -45,8 +50,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	#_load_config_file()
-	if is_ios():
-		AppleStoreKit.purchase_failed.connect(purchase_failed.emit)
+	pass
 	
 ## Load/Save any achievement related data from the config
 ## IE. If you have an achievement of DO X things Y times, you would save how many times they did it
@@ -132,32 +136,34 @@ func purchase(item: PURCHASE) -> void:
 	if DevMenu.simulates_purchases():
 		DevMenu.simulate_purchase(PURCHASE_STRINGS[item])
 		return
-	if platform == PLATFORM.ANDROID:
-		GooglePlayBilling.purchase(PURCHASE_STRINGS[item])
-	elif platform == PLATFORM.IOS:
-		AppleStoreKit.purchase(PURCHASE_STRINGS[item])
+	if is_android() or is_ios():
+		RevenueCat.purchase(PURCHASE_STRINGS[item])
+	else:
+		purchase_failed.emit(PURCHASE_STRINGS[item])
 
-## The one place products are granted. Both stores, restores and the dev menu's simulated
-## purchases all arrive here, so put each product's reward in this function.
+## The one place products are granted. Purchases, restores and the dev menu's simulated
+## purchases all arrive here, so put each product's reward in this function. A
+## non-consumable is granted again at every launch, so make its reward idempotent.
 func grant_purchase(product_id: String) -> void:
 	# Ad free example
 	#if product_id == PURCHASE_STRINGS[PURCHASE.AD_FREE]:
 		#AdManager.get_ad_free()
 	purchase_granted.emit(product_id)
 
-## A store refunded or revoked [param product_id]; take back what [method grant_purchase] gave
+## Take back what [method grant_purchase] gave. RevenueCat never calls this, since it can't
+## tell a refund from an offline launch; the dev menu's Refund all purchases does.
 func revoke_purchase(product_id: String) -> void:
 	#if product_id == PURCHASE_STRINGS[PURCHASE.AD_FREE]:
 		#AdManager.revoke_ad_free()
 	purchase_revoked.emit(product_id)
 
-## The store's localized price, or empty until it loads. Android returns empty until
-## product details are cached. While the dev menu simulates purchases this is a placeholder.
+## The store's localized price, or empty until it loads ([signal RevenueCat.prices_loaded]).
+## While the dev menu simulates purchases this is a placeholder.
 func get_display_price(item: PURCHASE) -> String:
 	if DevMenu.simulates_purchases():
 		return DevMenu.SIMULATED_PRICE
-	if platform == PLATFORM.IOS:
-		return AppleStoreKit.get_display_price(PURCHASE_STRINGS[item])
+	if is_android() or is_ios():
+		return RevenueCat.get_display_price(PURCHASE_STRINGS[item])
 	return ""
 
 ## Whether to offer a Restore Purchases control. App Review rejects iOS games that sell
@@ -165,12 +171,11 @@ func get_display_price(item: PURCHASE) -> String:
 func can_restore_purchases() -> bool:
 	return not PURCHASE_STRINGS.is_empty() and (is_android() or is_ios())
 
-## Re-delivers past purchases; ownership then arrives through each store's purchase handler
+## Re-delivers past purchases through [method grant_purchase];
+## [signal RevenueCat.restore_finished] reports the outcome
 func restore_purchases() -> void:
-	if platform == PLATFORM.ANDROID:
-		GooglePlayBilling.restore_purchases()
-	elif platform == PLATFORM.IOS:
-		AppleStoreKit.restore_purchases()
+	if is_android() or is_ios():
+		RevenueCat.restore_purchases()
 
 ## Asks the store to show its rating prompt. The store decides whether it appears.
 func request_review() -> void:

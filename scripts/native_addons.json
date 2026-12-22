@@ -14,6 +14,15 @@
         "GodotApplePluginsFoundation"
       ],
       "exclude": ["*.dSYM"]
+    },
+    {
+      "name": "GodotxRevenueCat",
+      "version": "2.6.0",
+      "url": "https://github.com/godot-x/revenuecat/releases/download/2.6.0/godotx_revenue_cat.zip",
+      "sha256": "b0845ad905479a778b8cc3b573c8cf2b527340ee03e31402d6d0c1b7b41d49d6",
+      "root": "godotx_revenue_cat/ios/plugins",
+      "dest": "ios/plugins",
+      "folders": ["revenue_cat"]
     }
   ]
 }

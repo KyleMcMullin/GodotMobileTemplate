@@ -1,0 +1,8 @@
+Godot Splash Screens by Kenney (https://github.com/KenneyNL/Godot-SplashScreens)
+
+1. The original Godot logo is made by Andrea Calabró and is CC-BY-4.0 licensed.
+2. Other derivative logos (reimagined logo, cog logo, text logo) featured in this pack are made by Kenney and are CC0 licensed.
+3. See additional license information regarding the Godot logo on their website: https://godotengine.org/press/
+
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+The CC-BY-4.0 text is in GODOT_COPYRIGHT.txt.

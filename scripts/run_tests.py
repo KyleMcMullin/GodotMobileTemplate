@@ -11,13 +11,20 @@ import sys
 import tempfile
 
 
-# Addon errors Godot 4.8 started reporting, matched by exact line so nothing else slips past.
-# Delete an entry once its addon ships a 4.8 fix.
-KNOWN_ADDON_ERRORS = [
-    # GodotApplePlugins build-a66f619: 4.8 won't let a GDExtension shadow Object.disconnect, so only
-    # GKMatch.disconnect goes unbound. Nothing in this project uses GKMatch.
-    r"^ERROR: Object 'GKMatch' already has member 'disconnect'\.$",
-]
+# Addon errors Godot 4.8 started reporting, matched by exact line and only while that addon is
+# installed, so nothing else slips past. Delete an entry once its addon ships a 4.8 fix.
+KNOWN_ADDON_ERRORS = {
+    "GodotApplePluginsRuntime": [
+        # build-a66f619: 4.8 won't let a GDExtension shadow Object.disconnect, so only
+        # GKMatch.disconnect goes unbound. Nothing in this project uses GKMatch.
+        r"^ERROR: Object 'GKMatch' already has member 'disconnect'\.$",
+        # Its Linux stubs (CI) bind members after 4.8 locks a class, and report every class the
+        # editor touches as Apple-only. Generic wording, so an install-time guard is all we have.
+        r'^ERROR: Condition "init_state != InitState::MUTABLE" is true\.(?: Returning: false)?$',
+        r"^ERROR: GodotApplePlugins stub: \w+ is only available on Apple platforms\. "
+        r"This generated library only preserves the documented API surface\.$",
+    ],
+}
 
 
 def main():
@@ -69,6 +76,8 @@ def main():
             f'config/custom_user_dir_name={json.dumps(custom_dir)}\n'
         )
         environment = dict(os.environ, TEMPLATE_TEST_USER_DIR=str(user_dir))
+        known_errors = [pattern for folder, patterns in KNOWN_ADDON_ERRORS.items()
+                        if (clone / "addons" / folder).is_dir() for pattern in patterns]
         command = [godot, "--headless", "--path", str(clone),
                    "--log-file", str(scratch / "godot.log")]
 
@@ -78,7 +87,7 @@ def main():
                                     text=True, timeout=timeout)
             # Godot can exit 0 on a script/resource error; treat those as failures.
             output = result.stdout
-            for known in KNOWN_ADDON_ERRORS:
+            for known in known_errors:
                 output = re.sub(known, "", output, flags=re.M)
             if result.returncode or re.search(r"(?:SCRIPT ERROR:|ERROR:|FAIL:)", output):
                 print(result.stdout, end="", flush=True)

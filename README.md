@@ -208,6 +208,11 @@ review prompt and Game Center are then unavailable, and an iOS export logs
 pipeline that exports iOS must run the installer first. To upgrade, change the URL,
 version, and `sha256` in the manifest together.
 
+GodotApplePlugins removed its GitHub releases, so the manifest downloads an
+unchanged copy from this repository's
+[`native-addons-mirror`](https://github.com/KyleMcMullin/GodotMobileTemplate/releases/tag/native-addons-mirror)
+release.
+
 ### Ads
 
 Set your AdMob app IDs in Project Settings under
